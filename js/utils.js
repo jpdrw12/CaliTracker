@@ -78,6 +78,18 @@ function getExCustomKey(dayIdx, exId) {
 
 // Returns the workout day definition, falling back to WORKOUTS[dayIdx] if not customised
 function getWorkoutDay(dayIdx) {
+  // Low-ambition mode: replace the day's session with the tiny 3-move set.
+  // No H/M/L rotation, no picking — removing the decision removes the friction.
+  if (window.LA && LA.isOn()) {
+    const base = WORKOUTS[dayIdx];
+    return {
+      ...base,
+      label: 'Easy', type: 'recovery', emoji: '🟢',
+      color: '#1abc9c', bg: '#1abc9c',
+      note: '3 moves · 1 set · ~5 min · showing up is the win',
+      exercises: LA.session()
+    };
+  }
   const custom = (S.customWorkout || {})[dayIdx];
   if (custom) return { ...WORKOUTS[dayIdx], ...custom };
   return WORKOUTS[dayIdx];
