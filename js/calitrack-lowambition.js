@@ -74,7 +74,7 @@
     toggle(force) {
       const c = this.cfg();
       c.on = (force === undefined) ? !c.on : !!force;
-      STORE.save(); UI.renderToday();
+      STORE.save(); UI.renderToday(); UI.renderData();
       toast(c.on ? '🟢 Low-ambition mode on' : 'Back to full mode');
       return c.on;
     },
