@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════
 // DATA VERSION & MIGRATION
 // ═══════════════════════════════════════════════════
-const DATA_VERSION = 9;
+const DATA_VERSION = 10;
 
 function migrate(s) {
   let v = s.version || 1;
@@ -13,6 +13,7 @@ function migrate(s) {
   if (v < 7) { s.woISOWeek = null; v = 7; }
   if (v < 8) { s.customWorkout = {}; v = 8; }
   if (v < 9) { s.lastSummaryPromptISOWeek = null; v = 9; }
+  if (v < 10) { s.lowAmb = s.lowAmb || null; v = 10; }
   // Data hygiene: prune taskDone entries older than 90 days
   if (s.taskDone) {
     const cutoff = Date.now() - (90 * 24 * 60 * 60 * 1000);
@@ -89,7 +90,7 @@ function defaultState(){
     streakData:{},lastOpenedDate:null,lastBackupPrompt:null,taskDone:{},
     mealRotation:'A',theme:'dark',onboardingDone:false,
     autoBackupFileName:null,lastAutoBackup:null,
-    exCustom:{},sessionNotes:{},
+    exCustom:{},sessionNotes:{},lowAmb:null,
     weightLog:[],measurements:{},prs:[],bodyTab:'weight',progressPhotos:[],challenges:{},completedChallenges:[],customWorkout:{}};
 }
 let S=loadState();

@@ -1,4 +1,4 @@
-const CACHE = 'calitrack-v6';
+const CACHE = 'calitrack-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   './css/body.css',
   './css/challenges.css',
   './js/state.js',
+  './js/calitrack-lowambition.js',
   './js/utils.js',
   './js/workout.js',
   './js/meals.js',
