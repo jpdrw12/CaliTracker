@@ -187,16 +187,20 @@
     _styleInjected: false,
     injectStyle() {
       if (this._styleInjected) return; this._styleInjected = true;
+      // Uses the app's own theme tokens (--surface/--surface2/--border/--text/
+      // --muted/--teal) so the cards follow the dark/light theme toggle.
       const css = `
-      .la-card{background:var(--card,#0d0d1a);border:1px solid var(--border,#1f1f33);border-radius:16px;padding:16px;margin:12px 0}
+      .la-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;color:var(--text)}
       .la-head{display:flex;justify-content:space-between;align-items:center}
-      .la-title{font-weight:800;letter-spacing:.5px}
-      .la-streak{color:var(--teal,#1abc9c);font-weight:700}
-      .la-sub{color:var(--muted,#8a8a9e);font-size:13px;margin:8px 0 12px}
+      .la-title{font-weight:800;letter-spacing:.5px;color:var(--text)}
+      .la-streak{color:var(--teal);font-weight:700}
+      .la-sub{color:var(--muted);font-size:13px;margin:8px 0 12px}
       .la-btn{width:100%;padding:12px;border:0;border-radius:12px;color:#fff;font-weight:700;cursor:pointer}
-      .la-notif{display:flex;gap:11px;align-items:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:11px 12px;margin-top:8px}
-      .la-nic{width:34px;height:34px;border-radius:9px;flex:none;background:linear-gradient(140deg,var(--teal,#1abc9c),#0f7a66);display:flex;align-items:center;justify-content:center;font-size:18px}
-      .la-ntxt{font-size:13px;color:#dcdce6;margin-top:2px;line-height:1.35}`;
+      .la-btn.done{background:var(--surface2);color:var(--muted)}
+      .la-btn:not(.done){background:var(--teal)}
+      .la-notif{display:flex;gap:11px;align-items:flex-start;background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:11px 12px;margin-top:8px}
+      .la-nic{width:34px;height:34px;border-radius:9px;flex:none;background:linear-gradient(140deg,var(--teal),#0f7a66);display:flex;align-items:center;justify-content:center;font-size:18px}
+      .la-ntxt{font-size:13px;color:var(--text);margin-top:2px;line-height:1.35}`;
       const el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
     },
 
@@ -213,7 +217,7 @@
           <div class="la-streak">🔥 ${c.streak}</div>
         </div>
         <div class="la-sub">${LA.nudge()}</div>
-        <button class="la-btn" style="background:${done ? '#14342c' : 'var(--teal,#1abc9c)'}"
+        <button class="la-btn${done ? ' done' : ''}"
           onclick="LA.markDone('floor')">${done ? '✅ Logged today' : 'Did 1 set → count it'}</button>`;
       card.style.display = LA.isOn() ? '' : 'none';   // only show in easy mode
     },
@@ -225,14 +229,14 @@
       if (!card) { card = document.createElement('div'); card.id = 'la-data-card'; card.style.padding = '0 16px 12px'; host.appendChild(card); }
       const c = LA.cfg(); const r = LA.rem();
       card.innerHTML = `
-        <div style="font-size:10px;color:var(--muted,#8a8a9e);letter-spacing:1px;text-transform:uppercase;margin-bottom:9px">Low-ambition</div>
+        <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:9px">Low-ambition</div>
         <div class="la-card" style="margin:0">
           <div class="la-head">
             <div><div style="font-weight:600">Easy mode</div>
               <div class="la-sub" style="margin:2px 0 0">3 moves · 1 set · ~5 min</div></div>
             <button class="ios-toggle ${c.on ? 'on' : ''}" onclick="LA.toggle()" aria-label="Toggle easy mode"></button>
           </div>
-          <div style="height:1px;background:var(--border,#1f1f33);margin:14px 0"></div>
+          <div style="height:1px;background:var(--border);margin:14px 0"></div>
           <div class="la-head">
             <div><div style="font-weight:600">🔔 Daily nudge</div>
               <div class="la-sub" style="margin:2px 0 0">Reminder if you haven't trained</div></div>
@@ -240,9 +244,9 @@
           </div>
           ${r.enabled ? `
           <div style="margin-top:12px">
-            <div style="font-size:10px;color:var(--muted,#8a8a9e);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Remind me at</div>
+            <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Remind me at</div>
             <input type="time" value="${r.time}" onchange="Notify.setTime(this.value)"
-              style="width:100%;background:var(--card2,#12121f);border:1px solid var(--border,#1f1f33);color:var(--text,#f0f0f5);border-radius:10px;padding:11px 12px;color-scheme:dark;font-size:15px">
+              style="width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 12px;font-size:15px">
             <div class="la-notif"><div class="la-nic">💪</div>
               <div><div style="font-size:12px;font-weight:700">CaliTrack</div>
               <div class="la-ntxt">${LA.nudge()}</div></div></div>
