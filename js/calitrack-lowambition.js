@@ -191,6 +191,8 @@
       // --muted/--teal) so the cards follow the dark/light theme toggle.
       const css = `
       #la-data-card *,#la-today-card *{box-sizing:border-box}
+      #la-data-card input[type=time]{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+      #la-data-card input[type=time]::-webkit-date-and-time-value{margin:0;text-align:left}
       .la-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;color:var(--text)}
       .la-head{display:flex;justify-content:space-between;align-items:center}
       .la-title{font-weight:800;letter-spacing:.5px;color:var(--text)}
@@ -247,7 +249,7 @@
           <div style="margin-top:12px">
             <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Remind me at</div>
             <input type="time" value="${r.time}" onchange="Notify.setTime(this.value)"
-              style="width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 12px;font-size:15px">
+              style="-webkit-appearance:none;appearance:none;box-sizing:border-box;display:block;width:100%;max-width:100%;min-width:0;margin:0;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 12px;font-size:15px">
             <div class="la-notif"><div class="la-nic">💪</div>
               <div><div style="font-size:12px;font-weight:700">CaliTrack</div>
               <div class="la-ntxt">${LA.nudge()}</div></div></div>
