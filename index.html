@@ -54,7 +54,7 @@
     <div class="ob-tab"><div class="ob-tab-icon">🥗</div><div><div class="ob-tab-title">MEALS</div><div class="ob-tab-sub">Two weekly meal plans with shopping list export and custom meal editing</div></div></div>
     <div class="ob-tab"><div class="ob-tab-icon">📅</div><div><div class="ob-tab-title">SCHEDULE</div><div class="ob-tab-sub">Calendar view with daily, weekly, monthly and one-off tasks</div></div></div>
     <div class="ob-tab"><div class="ob-tab-icon">📝</div><div><div class="ob-tab-title">NOTES</div><div class="ob-tab-sub">Rich text notes with tags, pins and full-text search</div></div></div>
-    <div class="ob-tab"><div class="ob-tab-icon">📊</div><div><div class="ob-tab-title">NOTES</div><div class="ob-tab-sub">Measurement tracking, progress photos, weight tracking, personal records and completed challenges</div></div></div>
+    <div class="ob-tab"><div class="ob-tab-icon">📊</div><div><div class="ob-tab-title">BODY & STATS</div><div class="ob-tab-sub">Measurement tracking, progress photos, weight tracking, personal records and completed challenges</div></div></div>
     <div class="ob-tab"><div class="ob-tab-icon">💾</div><div><div class="ob-tab-title">DATA</div><div class="ob-tab-sub">Progress charts, backup and restore — your data never leaves your device</div></div></div>
   </div>
   <button class="ob-start-btn" onclick="closeOnboarding()">GET STARTED</button>
@@ -123,6 +123,7 @@
     <button class="share-week-btn" onclick="openWeeklySummary()">📤 Share Week</button>
   </div>
   <div id="challenge-strip-wrap" style="padding:0 16px;"></div>
+  <div id="la-today-anchor" style="padding:0 16px;"></div>
   <div class="today-body" id="today-body"></div>
 </div>
 
@@ -717,6 +718,7 @@
 
   <!-- ═══ Scripts — load order matters ═══ -->
   <script src="js/state.js"></script>
+  <script src="js/calitrack-lowambition.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/workout.js"></script>
   <script src="js/meals.js"></script>

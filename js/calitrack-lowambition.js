@@ -1,0 +1,274 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   calitrack-lowambition.js
+   Low-Ambition mode + reminders + UI, self-initializing.
+
+   Shrinks a session to 3 moves · 1 set · ~5 min and changes the win from
+   "finished the workout" to "showed up at all" (attendance streak with a
+   weekly freeze). Purely additive — remove the one script tag in index.html
+   to fully disable.
+
+   Integrated against CaliTrack's real source:
+     - state object is the global `S`; persist is the global `save()`.
+     - Today card anchors to #la-today-anchor (a stable div that renderToday()
+       never wipes); Data card appends to #page-data.
+     - LA.session() returns {id,name,sets,target} to match workout.js's shape.
+   ═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  /* ── CONFIG ──────────────────────────────────────────────────────────── */
+  const CONFIG = {
+    todayAnchor:  '#la-today-anchor',   // stable div in page-today (see index.html)
+    dataAnchor:   '#page-data',         // Data screen container
+    autoDeloadDays: 4                   // drop into easy mode after N days away (0 = off)
+  };
+
+  /* ── Persistence: own key + mirror into host `S` so backup captures it ── */
+  const KEY = 'ct_lowamb';
+  const STORE = {
+    d: null,
+    load() {
+      if (this.d) return this.d;
+      try { this.d = JSON.parse(localStorage.getItem(KEY)) || {}; }
+      catch (e) { this.d = {}; }
+      // adopt whatever a previous import restored onto S
+      if (!this.d.cfg && typeof S !== 'undefined' && S && S.lowAmb) this.d = S.lowAmb;
+      return this.d;
+    },
+    save() {
+      try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) {}
+      // mirror into host app state (global `S`) so JSON export/import captures it
+      if (typeof S !== 'undefined' && S) {
+        S.lowAmb = this.d;
+        if (typeof save === 'function') save();
+      }
+    }
+  };
+  const TODAY = () => new Date().toISOString().slice(0, 10);
+  const toast = (m) => { if (typeof window.toast === 'function') window.toast(m); };
+
+  /* ═══════════════════ LOW-AMBITION CORE ═══════════════════ */
+  const LA = {
+    ensure() {
+      const s = STORE.load();
+      if (!s.cfg) {
+        s.cfg = {
+          on: false,
+          pool: ['Push-ups', 'Squats', 'Sit-ups'],
+          sets: 1, capMinutes: 5,
+          streak: 0, best: 0, lastDone: null,
+          freezesLeft: 1, freezeWeek: null, log: {}
+        };
+        STORE.save();
+      }
+      if (!s.reminder) {
+        s.reminder = { enabled: false, time: '18:00', lastShown: null };
+        STORE.save();
+      }
+      this._refillFreeze();
+      return s;
+    },
+    cfg() { return this.ensure().cfg; },
+    rem() { return this.ensure().reminder; },
+
+    toggle(force) {
+      const c = this.cfg();
+      c.on = (force === undefined) ? !c.on : !!force;
+      STORE.save(); UI.renderToday(); UI.renderData();
+      toast(c.on ? '🟢 Low-ambition mode on' : 'Back to full mode');
+      return c.on;
+    },
+    isOn() { return this.cfg().on; },
+
+    _weekKey(d = new Date()) {
+      const t = new Date(d); t.setHours(0, 0, 0, 0);
+      t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7));
+      const w1 = new Date(t.getFullYear(), 0, 4);
+      const wk = 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7);
+      return t.getFullYear() + '-W' + wk;
+    },
+    _refillFreeze() {
+      const c = STORE.load().cfg; if (!c) return;
+      const wk = this._weekKey();
+      if (c.freezeWeek !== wk) { c.freezeWeek = wk; c.freezesLeft = 1; STORE.save(); }
+    },
+    _reconcile() {
+      const c = this.cfg(); if (!c.lastDone) return;
+      const gap = Math.round((new Date(TODAY()) - new Date(c.lastDone)) / 864e5);
+      if (gap <= 1) return;
+      const missed = gap - 1; this._refillFreeze();
+      if (missed <= c.freezesLeft) c.freezesLeft -= missed;
+      else c.streak = 0;
+      STORE.save();
+    },
+
+    markDone(tier = 'floor') {
+      const c = this.cfg(); const t = TODAY(); this._reconcile();
+      if (c.log[t]) { if (tier === 'full') c.log[t] = 'full'; STORE.save(); return c.streak; }
+      c.log[t] = tier; c.streak += 1; c.best = Math.max(c.best, c.streak); c.lastDone = t;
+      STORE.save(); UI.renderToday(); toast('✅ Logged — streak safe');
+      return c.streak;
+    },
+
+    nudge() {
+      const c = this.cfg(); this._reconcile(); const t = TODAY();
+      if (c.log[t]) return '✅ Done today — streak safe.';
+      const missed = c.lastDone && Math.round((new Date(t) - new Date(c.lastDone)) / 864e5) >= 2;
+      if (missed) return "Don't miss twice — just 1 set counts today.";
+      if (c.streak > 0) return `🔥 ${c.streak}-day streak. One set keeps it alive.`;
+      return `Just ${c.sets} set of ${c.pool.length} moves. ~${c.capMinutes} min.`;
+    },
+
+    autoDeloadOnReturn(days) {
+      if (!days) return;
+      const c = this.cfg(); if (!c.lastDone) return;
+      const gap = Math.round((new Date(TODAY()) - new Date(c.lastDone)) / 864e5);
+      if (gap >= days && !c.on) { this.toggle(true); toast('Welcome back — starting easy 💪'); }
+    },
+
+    // Matches workout.js exercise shape {id,name,sets,target}; ids are stable
+    // per pool slot so set-logging keys stay consistent across renders.
+    session() {
+      const c = this.cfg();
+      return c.pool.map((name, i) => ({
+        id: 'la' + (i + 1),
+        name,
+        sets: c.sets,
+        target: 'a few reps short of failure'
+      }));
+    }
+  };
+
+  /* ═══════════════════ REMINDERS ═══════════════════ */
+  const Notify = {
+    async enable() {
+      const r = LA.rem();
+      if (!('Notification' in window)) { toast('Notifications not supported here'); return false; }
+      let p = Notification.permission;
+      if (p === 'default') p = await Notification.requestPermission();
+      if (p !== 'granted') { toast('Enable notifications in settings'); return false; }
+      r.enabled = true; STORE.save(); this.scheduleTimed(); toast('🔔 Reminders on');
+      UI.renderData(); return true;
+    },
+    disable() { LA.rem().enabled = false; STORE.save(); UI.renderData(); },
+
+    async _fire(body) {
+      const r = LA.rem(); r.lastShown = TODAY(); STORE.save();
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.ready;
+      const opts = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'ct-nudge', data: { url: './index.html' } };
+      if (reg) reg.showNotification('CaliTrack', opts);
+      else if (Notification.permission === 'granted') new Notification('CaliTrack', opts);
+    },
+
+    catchUpOnOpen() {
+      const r = LA.rem(); if (!r.enabled) return;
+      const c = LA.cfg(); const t = TODAY();
+      if (r.lastShown === t || (c.log && c.log[t])) return;
+      if (this._nowHM() < r.time) return;
+      this._fire(LA.nudge());
+    },
+
+    scheduleTimed() {
+      const r = LA.rem(); if (!r.enabled) return;
+      clearTimeout(this._t);
+      const [h, m] = r.time.split(':').map(Number);
+      const now = new Date(); const at = new Date(now); at.setHours(h, m, 0, 0);
+      if (at <= now) return;
+      this._t = setTimeout(() => {
+        const c = LA.cfg();
+        if (LA.rem().enabled && !(c.log && c.log[TODAY()])) this._fire(LA.nudge());
+      }, at - now);
+    },
+    _nowHM() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  };
+
+  /* ═══════════════════ UI (self-injecting) ═══════════════════ */
+  const UI = {
+    _styleInjected: false,
+    injectStyle() {
+      if (this._styleInjected) return; this._styleInjected = true;
+      const css = `
+      .la-card{background:var(--card,#0d0d1a);border:1px solid var(--border,#1f1f33);border-radius:16px;padding:16px;margin:12px 0}
+      .la-head{display:flex;justify-content:space-between;align-items:center}
+      .la-title{font-weight:800;letter-spacing:.5px}
+      .la-streak{color:var(--teal,#1abc9c);font-weight:700}
+      .la-sub{color:var(--muted,#8a8a9e);font-size:13px;margin:8px 0 12px}
+      .la-btn{width:100%;padding:12px;border:0;border-radius:12px;color:#fff;font-weight:700;cursor:pointer}
+      .la-notif{display:flex;gap:11px;align-items:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:11px 12px;margin-top:8px}
+      .la-nic{width:34px;height:34px;border-radius:9px;flex:none;background:linear-gradient(140deg,var(--teal,#1abc9c),#0f7a66);display:flex;align-items:center;justify-content:center;font-size:18px}
+      .la-ntxt{font-size:13px;color:#dcdce6;margin-top:2px;line-height:1.35}`;
+      const el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
+    },
+
+    renderToday() {
+      const host = document.querySelector(CONFIG.todayAnchor);
+      if (!host) return;
+      let card = host.querySelector('#la-today-card');
+      if (!card) { card = document.createElement('div'); card.id = 'la-today-card'; host.insertBefore(card, host.firstChild); }
+      const c = LA.cfg(); const done = !!c.log[TODAY()];
+      card.className = 'la-card';
+      card.innerHTML = `
+        <div class="la-head">
+          <div class="la-title">🟢 LOW-AMBITION</div>
+          <div class="la-streak">🔥 ${c.streak}</div>
+        </div>
+        <div class="la-sub">${LA.nudge()}</div>
+        <button class="la-btn" style="background:${done ? '#14342c' : 'var(--teal,#1abc9c)'}"
+          onclick="LA.markDone('floor')">${done ? '✅ Logged today' : 'Did 1 set → count it'}</button>`;
+      card.style.display = LA.isOn() ? '' : 'none';   // only show in easy mode
+    },
+
+    renderData() {
+      const host = document.querySelector(CONFIG.dataAnchor);
+      if (!host) return;
+      let card = host.querySelector('#la-data-card');
+      if (!card) { card = document.createElement('div'); card.id = 'la-data-card'; card.style.padding = '0 16px 12px'; host.appendChild(card); }
+      const c = LA.cfg(); const r = LA.rem();
+      card.innerHTML = `
+        <div style="font-size:10px;color:var(--muted,#8a8a9e);letter-spacing:1px;text-transform:uppercase;margin-bottom:9px">Low-ambition</div>
+        <div class="la-card" style="margin:0">
+          <div class="la-head">
+            <div><div style="font-weight:600">Easy mode</div>
+              <div class="la-sub" style="margin:2px 0 0">3 moves · 1 set · ~5 min</div></div>
+            <button class="ios-toggle ${c.on ? 'on' : ''}" onclick="LA.toggle()" aria-label="Toggle easy mode"></button>
+          </div>
+          <div style="height:1px;background:var(--border,#1f1f33);margin:14px 0"></div>
+          <div class="la-head">
+            <div><div style="font-weight:600">🔔 Daily nudge</div>
+              <div class="la-sub" style="margin:2px 0 0">Reminder if you haven't trained</div></div>
+            <button class="ios-toggle ${r.enabled ? 'on' : ''}" onclick="${r.enabled ? 'Notify.disable()' : 'Notify.enable()'}" aria-label="Toggle reminder"></button>
+          </div>
+          ${r.enabled ? `
+          <div style="margin-top:12px">
+            <div style="font-size:10px;color:var(--muted,#8a8a9e);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Remind me at</div>
+            <input type="time" value="${r.time}" onchange="Notify.setTime(this.value)"
+              style="width:100%;background:var(--card2,#12121f);border:1px solid var(--border,#1f1f33);color:var(--text,#f0f0f5);border-radius:10px;padding:11px 12px;color-scheme:dark;font-size:15px">
+            <div class="la-notif"><div class="la-nic">💪</div>
+              <div><div style="font-size:12px;font-weight:700">CaliTrack</div>
+              <div class="la-ntxt">${LA.nudge()}</div></div></div>
+            <div class="la-sub" style="margin-top:12px">💡 On iPhone, add CaliTrack to your Home Screen for reminders to work.</div>
+          </div>` : ''}
+        </div>`;
+    }
+  };
+  Notify.setTime = function (v) { LA.rem().time = v; STORE.save(); this.scheduleTimed(); UI.renderData(); };
+
+  /* ═══════════════════ BOOT ═══════════════════ */
+  function boot() {
+    LA.ensure();
+    UI.injectStyle();
+    LA.autoDeloadOnReturn(CONFIG.autoDeloadDays);
+    UI.renderToday();
+    UI.renderData();
+    Notify.catchUpOnOpen();
+    Notify.scheduleTimed();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { Notify.catchUpOnOpen(); Notify.scheduleTimed(); UI.renderToday(); }
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  // expose for inline onclick handlers + workout.js hook
+  window.LA = LA; window.Notify = Notify; window.CaliLowAmbUI = UI;
+})();
