@@ -163,8 +163,14 @@
         sets: c.sets,
         target: 'a few reps short of failure'
       }));
-    }
+    },
+
+    // Manual test hook — forces the missed-days prompt regardless of the
+    // real streak/seen guards. Surfaced via the ?ladev=1 test button.
+    previewDeloadPrompt() { UI.showDeloadPrompt(this.daysMissed().missed || 3); }
   };
+  // Show the test affordance only when the app is opened with ?ladev=1
+  const DEV = (() => { try { return new URLSearchParams(location.search).has('ladev'); } catch (e) { return false; } })();
 
   /* ═══════════════════ REMINDERS ═══════════════════ */
   const Notify = {
@@ -291,6 +297,10 @@
               <div class="la-ntxt">${LA.nudge()}</div></div></div>
             <div class="la-sub" style="margin-top:12px">💡 On iPhone, add CaliTrack to your Home Screen for reminders to work.</div>
           </div>` : ''}
+          ${DEV ? `
+          <div style="height:1px;background:var(--border);margin:14px 0"></div>
+          <button class="la-modal-ghost" style="text-align:left;color:var(--teal);font-weight:700"
+            onclick="LA.previewDeloadPrompt()">🧪 Preview missed-days prompt</button>` : ''}
         </div>`;
     }
     ,
