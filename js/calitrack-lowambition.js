@@ -20,7 +20,7 @@
   const CONFIG = {
     todayAnchor:  '#la-today-anchor',   // stable div in page-today (see index.html)
     dataAnchor:   '#page-data',         // Data screen container
-    autoDeloadDays: 4                   // drop into easy mode after N days away (0 = off)
+    deloadPromptDays: 3                 // after N missed days, offer easy mode (0 = off)
   };
 
   /* ── Persistence: own key + mirror into host `S` so backup captures it ── */
@@ -119,11 +119,38 @@
       return `Just ${c.sets} set of ${c.pool.length} moves. ~${c.capMinutes} min.`;
     },
 
-    autoDeloadOnReturn(days) {
+    // Consecutive missed days based on the app's real workout history
+    // (S.streakData maps completed-workout dates -> true). Returns
+    // { missed, since } where `since` is the last completed date (or null).
+    daysMissed() {
+      const sd = (typeof S !== 'undefined' && S && S.streakData) || null;
+      if (!sd) return { missed: 0, since: null };
+      const today = new Date(TODAY());
+      for (let i = 1; i <= 365; i++) {
+        const d = new Date(today); d.setDate(d.getDate() - i);
+        const ds = d.toISOString().slice(0, 10);
+        if (sd[ds]) return { missed: i - 1, since: ds };
+      }
+      return { missed: 0, since: null };  // no history to compare against
+    },
+
+    // After N missed days, offer to switch into easy mode (once per absence).
+    maybePromptDeload(days) {
       if (!days) return;
-      const c = this.cfg(); if (!c.lastDone) return;
-      const gap = Math.round((new Date(TODAY()) - new Date(c.lastDone)) / 864e5);
-      if (gap >= days && !c.on) { this.toggle(true); toast('Welcome back — starting easy 💪'); }
+      const c = this.cfg();
+      if (c.on) return;                        // already easy — nothing to offer
+      const { missed, since } = this.daysMissed();
+      if (missed < days || !since) return;
+      if (c.deloadPromptSeen === since) return; // already asked this absence
+      UI.showDeloadPrompt(missed);
+    },
+    _dismissDeload(accept) {
+      const c = this.cfg();
+      const { since } = this.daysMissed();
+      c.deloadPromptSeen = since;              // don't re-ask until they train again
+      STORE.save();
+      UI.closeDeloadPrompt();
+      if (accept) this.toggle(true);
     },
 
     // Matches workout.js exercise shape {id,name,sets,target}; ids are stable
@@ -203,7 +230,16 @@
       .la-btn:not(.done){background:var(--teal)}
       .la-notif{display:flex;gap:11px;align-items:flex-start;background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:11px 12px;margin-top:8px}
       .la-nic{width:34px;height:34px;border-radius:9px;flex:none;background:linear-gradient(140deg,var(--teal),#0f7a66);display:flex;align-items:center;justify-content:center;font-size:18px}
-      .la-ntxt{font-size:13px;color:var(--text);margin-top:2px;line-height:1.35}`;
+      .la-ntxt{font-size:13px;color:var(--text);margin-top:2px;line-height:1.35}
+      .la-modal-ov{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55)}
+      .la-modal{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:18px;padding:22px;max-width:340px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+      .la-modal-emoji{font-size:34px;line-height:1;margin-bottom:10px}
+      .la-modal-title{font-weight:800;font-size:18px;letter-spacing:.3px;margin-bottom:8px}
+      .la-modal-body{color:var(--muted);font-size:14px;line-height:1.5;margin-bottom:18px}
+      .la-modal-body b{color:var(--text)}
+      .la-modal-actions{display:flex;flex-direction:column;gap:9px}
+      .la-modal-primary{width:100%;padding:13px;border:0;border-radius:12px;background:var(--teal);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+      .la-modal-ghost{width:100%;padding:11px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer}`;
       const el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
     },
 
@@ -257,6 +293,33 @@
           </div>` : ''}
         </div>`;
     }
+    ,
+
+    showDeloadPrompt(missed) {
+      if (document.getElementById('la-deload-modal')) return;
+      const ov = document.createElement('div');
+      ov.className = 'la-modal-ov'; ov.id = 'la-deload-modal';
+      const dayWord = missed === 1 ? 'day' : 'days';
+      ov.innerHTML = `
+        <div class="la-modal" role="dialog" aria-modal="true">
+          <div class="la-modal-emoji">🟢</div>
+          <div class="la-modal-title">You've missed ${missed} ${dayWord} in a row</div>
+          <div class="la-modal-body">Want to turn on <b>Easy mode</b>? It's built to keep you
+            motivated by shrinking the daily workout to <b>1 set to failure</b> of the 3 core
+            exercises — push-ups, sit-ups and squats.</div>
+          <div class="la-modal-actions">
+            <button class="la-modal-primary" onclick="LA._dismissDeload(true)">Turn on Easy mode</button>
+            <button class="la-modal-ghost" onclick="LA._dismissDeload(false)">Not now</button>
+          </div>
+        </div>`;
+      // dismiss (as "not now") when tapping the backdrop
+      ov.addEventListener('click', (e) => { if (e.target === ov) LA._dismissDeload(false); });
+      document.body.appendChild(ov);
+    },
+    closeDeloadPrompt() {
+      const ov = document.getElementById('la-deload-modal');
+      if (ov) ov.remove();
+    }
   };
   Notify.setTime = function (v) { LA.rem().time = v; STORE.save(); this.scheduleTimed(); UI.renderData(); };
 
@@ -264,7 +327,7 @@
   function boot() {
     LA.ensure();
     UI.injectStyle();
-    LA.autoDeloadOnReturn(CONFIG.autoDeloadDays);
+    LA.maybePromptDeload(CONFIG.deloadPromptDays);
     UI.renderToday();
     UI.renderData();
     Notify.catchUpOnOpen();
