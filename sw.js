@@ -60,3 +60,23 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(e.request))
   );
 });
+
+// Low-ambition reminders: tapping a nudge focuses/opens the app.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || './index.html';
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
+    for (const w of ws) if ('focus' in w) return w.focus();
+    if (clients.openWindow) return clients.openWindow(url);
+  }));
+});
+
+// Stub for a future Web Push server (Layer 3). No server exists today — data
+// never leaves the device. Kept so a real push payload would Just Work later.
+self.addEventListener('push', (event) => {
+  let body = 'Time for your set — 1 set keeps the streak alive.';
+  try { if (event.data) body = event.data.text(); } catch (e) {}
+  event.waitUntil(self.registration.showNotification('CaliTrack', {
+    body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'ct-nudge', data: { url: './index.html' }
+  }));
+});
