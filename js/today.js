@@ -19,7 +19,7 @@ function renderToday() {
 
   // ── WORKOUT SECTION ──
   const todayIdx = todayWorkoutDayIdx();
-  const d = WORKOUTS[todayIdx];
+  const d = getWorkoutDay(todayIdx);
   const pct = woDayPct(todayIdx);
   const woSection = document.createElement('div');
   woSection.className = 'ts';
