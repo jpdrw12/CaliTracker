@@ -190,6 +190,7 @@
       // Uses the app's own theme tokens (--surface/--surface2/--border/--text/
       // --muted/--teal) so the cards follow the dark/light theme toggle.
       const css = `
+      #la-data-card *,#la-today-card *{box-sizing:border-box}
       .la-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;color:var(--text)}
       .la-head{display:flex;justify-content:space-between;align-items:center}
       .la-title{font-weight:800;letter-spacing:.5px;color:var(--text)}
