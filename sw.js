@@ -1,4 +1,4 @@
-const CACHE = 'calitrack-v8';
+const CACHE = 'calitrack-v9';
 const ASSETS = [
   './',
   './index.html',
